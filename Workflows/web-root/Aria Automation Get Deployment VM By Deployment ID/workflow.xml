@@ -1,0 +1,498 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<ns2:workflow xmlns:ns2="http://vmware.com/vco/workflow" root-name="item1" object-name="workflow:name=generic" id="c0edaf22-17b2-4815-8a68-63991130ef8e" editor-version="2.0" version="1.0.0" api-version="6.0.0" restartMode="1" resumeFromFailedMode="0">
+    <display-name>Aria Automation Get Deployment VM By Deployment ID</display-name>
+    <position y="50.0" x="100.0"/>
+    <input>
+        <param name="deploymentId" type="string"/>
+    </input>
+    <output/>
+    <attrib name="bearerToken" type="string">
+        <value encoded="n"></value>
+    </attrib>
+    <attrib name="fqdn" type="string" conf-id="8e4ffe6f-9d43-450b-be5a-00104f5373ff" conf-key="fqdn"/>
+    <attrib name="actionResult" type="string">
+        <value encoded="n">deploymentData</value>
+    </attrib>
+    <attrib name="deploymentData" type="string">
+        <value encoded="n"></value>
+    </attrib>
+    <attrib name="vmNames" type="Array/string">
+        <value encoded="n"/>
+    </attrib>
+    <attrib name="failedVMNames" type="Array/string">
+        <value encoded="n"/>
+    </attrib>
+    <attrib name="vmObjects" type="Array/Array">
+        <value encoded="n">[]</value>
+    </attrib>
+    <attrib name="vms" type="Array/VC:VirtualMachine">
+        <value encoded="n">[]</value>
+    </attrib>
+    <attrib name="title" type="string">
+        <value encoded="n">Detalle de Recursos Desplegados</value>
+    </attrib>
+    <attrib name="htmlReport" type="string">
+        <value encoded="n"></value>
+    </attrib>
+    <attrib name="vmTags" type="Array/string">
+        <value encoded="n"/>
+    </attrib>
+    <workflow-item name="item0" type="end" end-mode="0" comparator="0">
+        <in-binding/>
+        <out-binding/>
+        <position y="220.0" x="920.0"/>
+    </workflow-item>
+    <workflow-item name="item1" out-name="item2" type="link" linked-workflow-id="db404b8a-45a1-45c7-b3fb-eab504eca531" comparator="0">
+        <display-name>Aria Automation Get Token</display-name>
+        <script encoded="false"></script>
+        <in-binding/>
+        <out-binding>
+            <bind name="bearerToken" type="string" export-name="bearerToken"/>
+        </out-binding>
+        <description> </description>
+        <position y="60.0" x="220.0"/>
+    </workflow-item>
+    <workflow-item name="item2" out-name="item3" type="task" script-module="com.vspotcr/Aria_Automation_Get_Deployment_By_ID" comparator="0">
+        <display-name>Aria_Automation_Get_Deployment_By_ID</display-name>
+        <script encoded="false">//Auto generated script, cannot be modified !
+actionResult = System.getModule("com.vspotcr").Aria_Automation_Get_Deployment_By_ID(bearerToken,fqdn,deploymentId);
+</script>
+        <in-binding>
+            <bind name="bearerToken" type="string" export-name="bearerToken">
+                <description></description>
+            </bind>
+            <bind name="fqdn" type="string" export-name="fqdn">
+                <description></description>
+            </bind>
+            <bind name="deploymentId" type="string" export-name="deploymentId">
+                <description></description>
+            </bind>
+        </in-binding>
+        <out-binding>
+            <bind name="actionResult" type="string" export-name="deploymentData"/>
+        </out-binding>
+        <description>Add a note to the workflow schema.</description>
+        <position y="60.0" x="400.0"/>
+    </workflow-item>
+    <workflow-item name="item3" out-name="item5" type="task" comparator="0">
+        <display-name>Get_VM_Names</display-name>
+        <script encoded="false">// Validar input
+if (!deploymentData || deploymentData === "") {
+    throw "deploymentData es requerido y no puede estar vacío";
+}
+
+try {
+    // Parsear el JSON del deployment
+    var deployment = JSON.parse(deploymentData);
+    
+    // Verificar que exista la estructura esperada
+    if (!deployment.content || !Array.isArray(deployment.content)) {
+        throw "El deployment no tiene la estructura esperada (content array)";
+    }
+    
+    // Arrays para almacenar los datos
+    var vmNames = [];
+    var vmTagsArray = []; // Cambiar a array simple
+    
+    // Iterar sobre todos los recursos del deployment
+    for (var i = 0; i &lt; deployment.content.length; i++) {
+        var resource = deployment.content[i];
+        
+        // Filtrar solo las máquinas virtuales vSphere
+        if (resource.type === "Cloud.vSphere.Machine") {
+            // Extraer el nombre real de la VM en vCenter
+            var vmName = "";
+            if (resource.properties &amp;&amp; resource.properties.resourceName) {
+                vmName = resource.properties.resourceName; // Nombre real en vCenter
+            } else if (resource.properties &amp;&amp; resource.properties.hostName) {
+                vmName = resource.properties.hostName; // Fallback
+            } else {
+                vmName = resource.name; // Último recurso
+            }
+            
+            // Agregar el nombre al array si no está vacío
+            if (vmName &amp;&amp; vmName !== "") {
+                vmNames.push(vmName);
+                
+                // Extraer tags de vRA para esta VM y crear string
+                var vmTagsString = "";
+                if (resource.properties &amp;&amp; resource.properties.tags &amp;&amp; Array.isArray(resource.properties.tags)) {
+                    var tagPairs = [];
+                    for (var t = 0; t &lt; resource.properties.tags.length; t++) {
+                        var tag = resource.properties.tags[t];
+                        if (tag.key &amp;&amp; tag.value) {
+                            tagPairs.push(tag.key + ":" + tag.value);
+                        }
+                    }
+                    vmTagsString = tagPairs.join(";");
+                }
+                
+                // Agregar string de tags al array (en la misma posición que el VM name)
+                vmTagsArray.push(vmTagsString);
+            }
+        }
+    }
+    
+    // Log para debugging
+    System.log("VMs encontradas: " + vmNames.length);
+    for (var j = 0; j &lt; vmNames.length; j++) {
+        System.log("VM " + (j + 1) + ": " + vmNames[j] + " - Tags: " + vmTagsArray[j]);
+    }
+    
+    // Outputs
+    vmNames = vmNames;
+    vmTags = vmTagsArray; // Cambiar nombre del output
+    
+} catch (error) {
+    throw "Error procesando deployment data: " + error;
+}</script>
+        <in-binding>
+            <bind name="deploymentData" type="string" export-name="deploymentData"/>
+        </in-binding>
+        <out-binding>
+            <bind name="vmNames" type="Array/string" export-name="vmNames"/>
+            <bind name="vmTags" type="Array/string" export-name="vmTags"/>
+        </out-binding>
+        <description>Parse de Resource Data and get only VM name</description>
+        <position y="60.0" x="640.0"/>
+    </workflow-item>
+    <workflow-item name="item5" out-name="item6" type="foreach" comparator="0">
+        <display-name>Foreach Get virtual machines by name</display-name>
+        <in-binding>
+            <bind name="criteria" type="Array/string" export-name="*vmNames">
+                <description>Search criteria. Regular expressions supported.</description>
+            </bind>
+        </in-binding>
+        <out-binding>
+            <bind name="vms" type="Array/Array" export-name="*vmObjects">
+                <description>Virtual machines found</description>
+            </bind>
+        </out-binding>
+        <reference id="BB808080808080808080808080808080A180808001322751030482b80adf61e7c" type="Workflow"/>
+        <position y="60.0" x="760.0"/>
+    </workflow-item>
+    <workflow-item name="item6" out-name="item7" type="task" comparator="0">
+        <display-name>Unpack Array</display-name>
+        <script encoded="false">// DEBUG + FLATTEN + FALLBACK
+// IN:  vmObjects (Array/Array&lt;VC:VirtualMachine&gt;), vmNames (Array/string)
+// IN/OUT: vms (Array/VC:VirtualMachine), failedVMNames (Array/string)
+
+// Helpers
+function safe(v){ return (v===null||v===undefined) ? "" : String(v); }
+function moid(vm){
+  try { if (vm &amp;&amp; vm.id) return vm.id; } catch(e){}
+  try { if (vm &amp;&amp; vm.moRef &amp;&amp; vm.moRef.value) return vm.moRef.value; } catch(e){}
+  try { if (vm &amp;&amp; vm.moref &amp;&amp; vm.moref.value) return vm.moref.value; } catch(e){}
+  return "unknown";
+}
+
+if (!vms) vms = [];
+if (!failedVMNames) failedVMNames = [];
+
+System.log("=== DEBUG ForEach aggregation ===");
+System.log("vmNames length: " + (vmNames ? vmNames.length : "null"));
+System.log("vmObjects length: " + (vmObjects ? vmObjects.length : "null"));
+
+for (var i = 0; i &lt; (vmObjects ? vmObjects.length : 0); i++) {
+  var wantedName = vmNames &amp;&amp; vmNames[i] ? String(vmNames[i]).trim() : "";
+  var arr = vmObjects[i];
+
+  // Info del bucket agregado por iteración
+  var arrLen = (arr &amp;&amp; arr.length) ? arr.length : 0;
+  var klass = "";
+  try { if (arr &amp;&amp; arr.getClass) { klass = " [" + arr.getClass() + "]"; } } catch (e) {}
+
+  System.log("Iter " + i + " - name='" + wantedName + "'  results=" + arrLen + klass);
+
+  if (arr &amp;&amp; arrLen &gt; 0) {
+    for (var j = 0; j &lt; arr.length; j++) {
+      var vm = arr[j];
+      if (vm) {
+        System.log("  └─ hit[" + j + "]: " + safe(vm.name) + " (moid=" + moid(vm) + ")");
+        vms.push(vm);
+      }
+    }
+  } else {
+    // FALLBACK: intenta buscar por nombre sin el sub-workflow
+    // (útil si el sub-workflow no estaba bien bindeado)
+    var fallbackHits = [];
+    try {
+      var all = VcPlugin.getAllVirtualMachines();   // puede tardar si hay miles de VMs
+      for (var k = 0; k &lt; all.length; k++) {
+        var vm2 = all[k];
+        if (vm2 &amp;&amp; String(vm2.name) === wantedName) {
+          fallbackHits.push(vm2);
+        }
+      }
+    } catch (e) {
+      System.warn("  (fallback) error listando todas las VMs: " + e);
+    }
+
+    if (fallbackHits.length &gt; 0) {
+      System.log("  (fallback) encontrados " + fallbackHits.length + " para '" + wantedName + "'");
+      for (var f = 0; f &lt; fallbackHits.length; f++) {
+        System.log("    (fallback) " + safe(fallbackHits[f].name) + " moid=" + moid(fallbackHits[f]));
+        vms.push(fallbackHits[f]);
+      }
+    } else {
+      System.warn("  No VM found for name: '" + wantedName + "'");
+      if (wantedName) failedVMNames.push(wantedName);
+    }
+  }
+}
+
+// Quitar duplicados por MoRef (por si hay nombres repetidos)
+var seen = {};
+var dedup = [];
+for (var x = 0; x &lt; vms.length; x++) {
+  var vmx = vms[x];
+  var id = moid(vmx);
+  if (!seen[id]) { seen[id] = true; dedup.push(vmx); }
+}
+vms = dedup;
+
+System.log("=== SUMMARY ===");
+System.log("Total VMs encontradas (dedup): " + vms.length);
+if (failedVMNames &amp;&amp; failedVMNames.length) {
+  System.log("No encontradas: " + failedVMNames.join(", "));
+}
+</script>
+        <in-binding>
+            <bind name="vmObjects" type="Array/Array" export-name="vmObjects"/>
+            <bind name="vmNames" type="Array/string" export-name="vmNames"/>
+        </in-binding>
+        <out-binding>
+            <bind name="vms" type="Array/VC:VirtualMachine" export-name="vms"/>
+            <bind name="failedVMNames" type="Array/string" export-name="failedVMNames"/>
+        </out-binding>
+        <description>Simple task with custom script capability.</description>
+        <position y="60.0" x="880.0"/>
+    </workflow-item>
+    <workflow-item name="item7" out-name="item0" type="task" comparator="0">
+        <display-name>HTML_VM_Deployment_Report</display-name>
+        <script encoded="false">// Validar inputs
+if (!vms || vms.length === 0) {
+    throw "vms es requerido y no puede estar vacío";
+}
+
+// Validar si tenemos los tags como array de strings (opcional)
+var hasTagsArray = (vmTags &amp;&amp; Array.isArray(vmTags));
+
+// Título del reporte (opcional)
+var reportTitle = (title &amp;&amp; title !== "") ? title : "Reporte de Máquinas Virtuales";
+
+// Iniciar el HTML
+var htmlContent = '&lt;!DOCTYPE html&gt;\n';
+htmlContent += '&lt;html lang="es"&gt;\n';
+htmlContent += '&lt;head&gt;\n';
+htmlContent += '    &lt;meta charset="UTF-8"&gt;\n';
+htmlContent += '    &lt;meta name="viewport" content="width=device-width, initial-scale=1.0"&gt;\n';
+htmlContent += '    &lt;title&gt;' + reportTitle + '&lt;/title&gt;\n';
+htmlContent += '    &lt;style&gt;\n';
+htmlContent += '        body { font-family: Arial, sans-serif; margin: 20px; background-color: #f5f5f5; }\n';
+htmlContent += '        .container { max-width: 1200px; margin: 0 auto; background-color: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }\n';
+htmlContent += '        h1 { color: #2c3e50; text-align: center; margin-bottom: 30px; }\n';
+htmlContent += '        .vm-card { border: 1px solid #ddd; border-radius: 8px; margin-bottom: 20px; background-color: #fafafa; }\n';
+htmlContent += '        .vm-header { background-color: #3498db; color: white; padding: 15px; border-radius: 8px 8px 0 0; }\n';
+htmlContent += '        .vm-header h2 { margin: 0; font-size: 18px; }\n';
+htmlContent += '        .vm-details { padding: 15px; }\n';
+htmlContent += '        .detail-row { display: flex; margin-bottom: 8px; }\n';
+htmlContent += '        .detail-label { font-weight: bold; min-width: 150px; color: #34495e; }\n';
+htmlContent += '        .detail-value { flex: 1; color: #2c3e50; }\n';
+htmlContent += '        .status-on { color: #27ae60; font-weight: bold; }\n';
+htmlContent += '        .status-off { color: #e74c3c; font-weight: bold; }\n';
+htmlContent += '        .summary { background-color: #ecf0f1; padding: 15px; border-radius: 8px; margin-bottom: 20px; }\n';
+htmlContent += '        .summary h3 { margin-top: 0; color: #2c3e50; }\n';
+htmlContent += '    &lt;/style&gt;\n';
+htmlContent += '&lt;/head&gt;\n';
+htmlContent += '&lt;body&gt;\n';
+htmlContent += '    &lt;div class="container"&gt;\n';
+htmlContent += '        &lt;h1&gt;' + reportTitle + '&lt;/h1&gt;\n';
+
+// Resumen general
+htmlContent += '        &lt;div class="summary"&gt;\n';
+htmlContent += '            &lt;h3&gt;📊 Resumen General&lt;/h3&gt;\n';
+htmlContent += '            &lt;div class="detail-row"&gt;\n';
+htmlContent += '                &lt;span class="detail-label"&gt;Total de VMs:&lt;/span&gt;\n';
+htmlContent += '                &lt;span class="detail-value"&gt;' + vms.length + '&lt;/span&gt;\n';
+htmlContent += '            &lt;/div&gt;\n';
+htmlContent += '            &lt;div class="detail-row"&gt;\n';
+htmlContent += '                &lt;span class="detail-label"&gt;Fecha de reporte:&lt;/span&gt;\n';
+htmlContent += '                &lt;span class="detail-value"&gt;' + new Date().toLocaleString() + '&lt;/span&gt;\n';
+htmlContent += '            &lt;/div&gt;\n';
+htmlContent += '        &lt;/div&gt;\n';
+
+// Generar detalles para cada VM
+System.log("Generando HTML para " + vms.length + " VMs");
+
+for (var i = 0; i &lt; vms.length; i++) {
+    var vm = vms[i];
+    
+    try {
+        // Card de la VM
+        htmlContent += '        &lt;div class="vm-card"&gt;\n';
+        htmlContent += '            &lt;div class="vm-header"&gt;\n';
+        htmlContent += '                &lt;h2&gt;🖥️ ' + (vm.name || "VM sin nombre") + '&lt;/h2&gt;\n';
+        htmlContent += '            &lt;/div&gt;\n';
+        htmlContent += '            &lt;div class="vm-details"&gt;\n';
+        
+        // Información básica
+        htmlContent += '                &lt;div class="detail-row"&gt;\n';
+        htmlContent += '                    &lt;span class="detail-label"&gt;Estado:&lt;/span&gt;\n';
+        var powerState = vm.runtime &amp;&amp; vm.runtime.powerState ? vm.runtime.powerState.value : "Desconocido";
+        var stateClass = (powerState === "poweredOn") ? "status-on" : "status-off";
+        htmlContent += '                    &lt;span class="detail-value ' + stateClass + '"&gt;' + powerState + '&lt;/span&gt;\n';
+        htmlContent += '                &lt;/div&gt;\n';
+        
+        // CPU
+        if (vm.config &amp;&amp; vm.config.hardware) {
+            htmlContent += '                &lt;div class="detail-row"&gt;\n';
+            htmlContent += '                    &lt;span class="detail-label"&gt;CPUs:&lt;/span&gt;\n';
+            htmlContent += '                    &lt;span class="detail-value"&gt;' + (vm.config.hardware.numCPU || "N/A") + '&lt;/span&gt;\n';
+            htmlContent += '                &lt;/div&gt;\n';
+        }
+        
+        // Memoria
+        if (vm.config &amp;&amp; vm.config.hardware) {
+            var memoryMB = vm.config.hardware.memoryMB || 0;
+            var memoryGB = Math.round(memoryMB / 1024 * 100) / 100;
+            htmlContent += '                &lt;div class="detail-row"&gt;\n';
+            htmlContent += '                    &lt;span class="detail-label"&gt;Memoria:&lt;/span&gt;\n';
+            htmlContent += '                    &lt;span class="detail-value"&gt;' + memoryGB + ' GB (' + memoryMB + ' MB)&lt;/span&gt;\n';
+            htmlContent += '                &lt;/div&gt;\n';
+        }
+        
+        // Sistema Operativo
+        if (vm.config &amp;&amp; vm.config.guestFullName) {
+            htmlContent += '                &lt;div class="detail-row"&gt;\n';
+            htmlContent += '                    &lt;span class="detail-label"&gt;SO:&lt;/span&gt;\n';
+            htmlContent += '                    &lt;span class="detail-value"&gt;' + vm.config.guestFullName + '&lt;/span&gt;\n';
+            htmlContent += '                &lt;/div&gt;\n';
+        }
+        
+        // IP Address (si está disponible)
+        if (vm.guest &amp;&amp; vm.guest.ipAddress) {
+            htmlContent += '                &lt;div class="detail-row"&gt;\n';
+            htmlContent += '                    &lt;span class="detail-label"&gt;IP:&lt;/span&gt;\n';
+            htmlContent += '                    &lt;span class="detail-value"&gt;' + vm.guest.ipAddress + '&lt;/span&gt;\n';
+            htmlContent += '                &lt;/div&gt;\n';
+        }
+        
+        // Host ESXi
+        if (vm.runtime &amp;&amp; vm.runtime.host) {
+            htmlContent += '                &lt;div class="detail-row"&gt;\n';
+            htmlContent += '                    &lt;span class="detail-label"&gt;Host ESXi:&lt;/span&gt;\n';
+            htmlContent += '                    &lt;span class="detail-value"&gt;' + vm.runtime.host.name + '&lt;/span&gt;\n';
+            htmlContent += '                &lt;/div&gt;\n';
+        }
+        
+        // Datastore
+        if (vm.datastore &amp;&amp; vm.datastore.length &gt; 0) {
+            var datastores = [];
+            for (var d = 0; d &lt; vm.datastore.length; d++) {
+                datastores.push(vm.datastore[d].name);
+            }
+            htmlContent += '                &lt;div class="detail-row"&gt;\n';
+            htmlContent += '                    &lt;span class="detail-label"&gt;Datastores:&lt;/span&gt;\n';
+            htmlContent += '                    &lt;span class="detail-value"&gt;' + datastores.join(", ") + '&lt;/span&gt;\n';
+            htmlContent += '                &lt;/div&gt;\n';
+        }
+        
+        // UUID
+        if (vm.config &amp;&amp; vm.config.uuid) {
+            htmlContent += '                &lt;div class="detail-row"&gt;\n';
+            htmlContent += '                    &lt;span class="detail-label"&gt;UUID:&lt;/span&gt;\n';
+            htmlContent += '                    &lt;span class="detail-value"&gt;' + vm.config.uuid + '&lt;/span&gt;\n';
+            htmlContent += '                &lt;/div&gt;\n';
+        }
+        
+        // Tags
+        htmlContent += '                &lt;div class="detail-row"&gt;\n';
+        htmlContent += '                    &lt;span class="detail-label"&gt;Tags:&lt;/span&gt;\n';
+        htmlContent += '                    &lt;div class="detail-value"&gt;\n';
+        
+        try {
+            // Buscar tags usando el índice de la VM en el array
+            var foundTags = [];
+            
+            if (hasTagsArray &amp;&amp; i &lt; vmTags.length &amp;&amp; vmTags[i] &amp;&amp; vmTags[i] !== "") {
+                // Parsear string de tags: "OS:Ubuntu;deployedfrom:vRA"
+                var tagPairs = vmTags[i].split(";");
+                for (var tp = 0; tp &lt; tagPairs.length; tp++) {
+                    var pair = tagPairs[tp].split(":");
+                    if (pair.length === 2) {
+                        foundTags.push({
+                            key: pair[0],
+                            value: pair[1]
+                        });
+                    }
+                }
+            }
+            
+            // Mostrar tags encontrados
+            if (foundTags.length &gt; 0) {
+                htmlContent += '                        &lt;div class="tags-container"&gt;\n';
+                for (var t = 0; t &lt; foundTags.length; t++) {
+                    var tag = foundTags[t];
+                    htmlContent += '                            &lt;span class="tag tag-category"&gt;' + tag.key + '&lt;/span&gt;\n';
+                    htmlContent += '                            &lt;span class="tag"&gt;' + tag.value + '&lt;/span&gt;\n';
+                }
+                htmlContent += '                        &lt;/div&gt;\n';
+                System.log("Tags de deployment encontrados para " + vm.name + ": " + foundTags.length + " tags");
+            } else {
+                htmlContent += '                        &lt;span class="no-tags"&gt;Sin tags en deployment&lt;/span&gt;\n';
+                System.log("No se encontraron tags de deployment para VM: " + vm.name);
+            }
+            
+        } catch (tagError) {
+            System.error("Error obteniendo tags de deployment para " + vm.name + ": " + tagError);
+            htmlContent += '                        &lt;span class="no-tags"&gt;Error obteniendo tags: ' + tagError + '&lt;/span&gt;\n';
+        }
+        
+        htmlContent += '                    &lt;/div&gt;\n';
+        htmlContent += '                &lt;/div&gt;\n';
+        
+        htmlContent += '            &lt;/div&gt;\n';
+        htmlContent += '        &lt;/div&gt;\n';
+        
+        System.log("VM procesada: " + vm.name);
+        
+    } catch (error) {
+        System.error("Error procesando VM '" + (vm.name || "desconocida") + "': " + error);
+        
+        // Agregar card de error
+        htmlContent += '        &lt;div class="vm-card"&gt;\n';
+        htmlContent += '            &lt;div class="vm-header" style="background-color: #e74c3c;"&gt;\n';
+        htmlContent += '                &lt;h2&gt;⚠️ Error - ' + (vm.name || "VM desconocida") + '&lt;/h2&gt;\n';
+        htmlContent += '            &lt;/div&gt;\n';
+        htmlContent += '            &lt;div class="vm-details"&gt;\n';
+        htmlContent += '                &lt;div class="detail-row"&gt;\n';
+        htmlContent += '                    &lt;span class="detail-label"&gt;Error:&lt;/span&gt;\n';
+        htmlContent += '                    &lt;span class="detail-value"&gt;No se pudieron obtener los detalles: ' + error + '&lt;/span&gt;\n';
+        htmlContent += '                &lt;/div&gt;\n';
+        htmlContent += '            &lt;/div&gt;\n';
+        htmlContent += '        &lt;/div&gt;\n';
+    }
+}
+
+// Cerrar HTML
+htmlContent += '    &lt;/div&gt;\n';
+htmlContent += '&lt;/body&gt;\n';
+htmlContent += '&lt;/html&gt;';
+
+System.log("Reporte HTML generado exitosamente con " + vms.length + " VMs");
+
+// Output
+htmlReport = htmlContent;</script>
+        <in-binding>
+            <bind name="vms" type="Array/VC:VirtualMachine" export-name="vms"/>
+            <bind name="title" type="string" export-name="title"/>
+            <bind name="vmTags" type="Array/string" export-name="vmTags"/>
+        </in-binding>
+        <out-binding>
+            <bind name="htmlReport" type="string" export-name="htmlReport"/>
+        </out-binding>
+        <description>Simple task with custom script capability.</description>
+        <position y="140.0" x="880.0"/>
+    </workflow-item>
+</ns2:workflow>
